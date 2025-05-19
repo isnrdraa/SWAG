@@ -131,3 +131,4 @@ dist
 /src/sessions
 /sessions
 *.jpg
+/src/uploads
