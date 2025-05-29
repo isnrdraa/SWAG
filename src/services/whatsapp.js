@@ -7,20 +7,21 @@ const pool = require('../db/connection');
 require('dotenv').config();
 
 class WhatsAppService {
-  constructor() {
+  constructor(sessionId = "default") {
     this.sock = null;
     this.qr = null;
     this.isConnected = false;
-    this.sessionPath = process.env.SESSION_PATH || './sessions';
-    
-    // Ensure session directory exists
-    if (!fs.existsSync(this.sessionPath)) {
-      fs.mkdirSync(this.sessionPath, { recursive: true });
-    }
+    this.sessionId = sessionId;
+    this.sessionPath = path.join(process.env.SESSIONS_BASE_PATH || './sessions', this.sessionId);
   }
 
   async initialize() {
     try {
+      // Ensure session directory exists
+      if (!fs.existsSync(this.sessionPath)) {
+        fs.mkdirSync(this.sessionPath, { recursive: true });
+      }
+      
       const { state, saveCreds } = await useMultiFileAuthState(this.sessionPath);
       
       this.sock = makeWASocket({
@@ -226,4 +227,4 @@ class WhatsAppService {
   }
 }
 
-module.exports = new WhatsAppService(); 
+module.exports = WhatsAppService;

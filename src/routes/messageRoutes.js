@@ -33,10 +33,14 @@ router.post('/auto-reply', messageController.addAutoReply);
 router.get('/auto-replies', messageController.getAutoReplies);
 router.delete('/auto-reply/:id', messageController.deleteAutoReply);
 
-// Get status
-router.get('/status', messageController.getStatus);
-
 // Get groups
 router.get('/groups', messageController.getGroups);
 
-module.exports = router; 
+// Session Management Routes
+router.get('/sessions', messageController.listSessions);
+router.post('/sessions', messageController.createSession);
+router.get('/sessions/active/status', messageController.getActiveSessionStatus); // New status route, replaces old /status
+router.post('/sessions/active/:sessionId', messageController.setSessionActive);
+router.delete('/sessions/:sessionId', messageController.deleteSessionHandler);
+
+module.exports = router;
