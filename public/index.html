@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple WhatsApp Gateway V2</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+    <!-- Ionicons -->
+    <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="logo">
+                    <ion-icon name="logo-whatsapp"></ion-icon>
+                </div>
+                <div>
+                    <h1>SWAG</h1>
+                    <span class="version">V2.0</span>
+                </div>
+            </div>
+
+            <nav class="menu">
+                <a href="#" class="menu-item active" data-target="dashboard">
+                    <ion-icon name="grid-outline"></ion-icon>
+                    Dashboard
+                </a>
+                <a href="#" class="menu-item" data-target="send">
+                    <ion-icon name="paper-plane-outline"></ion-icon>
+                    Send Message
+                </a>
+                <a href="#" class="menu-item" data-target="templates">
+                    <ion-icon name="bookmark-outline"></ion-icon>
+                    Templates
+                </a>
+                <a href="#" class="menu-item" data-target="api">
+                    <ion-icon name="code-slash-outline"></ion-icon>
+                    API Docs
+                </a>
+                <a href="#" class="menu-item" data-target="logs">
+                    <ion-icon name="terminal-outline"></ion-icon>
+                    Logs
+                </a>
+            </nav>
+
+            <div class="status-indicator">
+                <div class="status-dot warning" id="status-dot"></div>
+                <span id="status-text">Disconnected</span>
+            </div>
+            <button id="logout-btn" class="btn btn-outline btn-sm hidden">
+                <ion-icon name="log-out-outline"></ion-icon> Logout
+            </button>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="topbar">
+                <h2>Simple WhatsApp Gateway</h2>
+                <div class="user-info" id="user-info">
+                    <span class="user-name">Not logged in</span>
+                </div>
+            </header>
+
+            <div class="view-container">
+                <!-- Dashboard / QR View -->
+                <section id="dashboard" class="view active">
+                    <div class="card hero-card">
+                        <div class="hero-content">
+                            <h3>Connect to WhatsApp</h3>
+                            <p>Scan the QR code to link your account and start sending messages via API.</p>
+
+                            <div class="qr-container">
+                                <div id="qr-loading" class="spinner"></div>
+                                <canvas id="qr-canvas" class="hidden"></canvas>
+                                <div id="qr-overlay" class="qr-overlay hidden">
+                                    <ion-icon name="checkmark-circle"></ion-icon>
+                                    <p>Connected</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <ion-icon name="send"></ion-icon>
+                            <div class="stat-info">
+                                <h4>Messages Sent</h4>
+                                <span>0</span>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <ion-icon name="server"></ion-icon>
+                            <div class="stat-info">
+                                <h4>Uptime</h4>
+                                <span id="uptime">0h 0m</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Send Message View -->
+                <section id="send" class="view">
+                    <div class="card form-card">
+                        <div class="card-header">
+                            <h3>Send Message</h3>
+                            <p>Test the gateway directly from your browser.</p>
+                        </div>
+
+                        <!-- Tab -->
+                        <div class="send-tabs">
+                            <button class="send-tab active" data-tab="text-tab">
+                                <ion-icon name="chatbubble-outline"></ion-icon> Text
+                            </button>
+                            <button class="send-tab" data-tab="media-tab">
+                                <ion-icon name="image-outline"></ion-icon> Media
+                            </button>
+                        </div>
+
+                        <!-- Tab: Text -->
+                        <div id="text-tab" class="tab-content active">
+                            <form id="send-form">
+                                <div class="form-group">
+                                    <label for="phone">Phone Number</label>
+                                    <div class="input-icon">
+                                        <ion-icon name="call-outline"></ion-icon>
+                                        <input type="text" id="phone" placeholder="e.g. 6281234567890" required>
+                                    </div>
+                                    <small>Include country code without +</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="message">
+                                        Message
+                                        <span class="template-select-wrap">
+                                            <select id="text-template-select" class="template-select">
+                                                <option value="">— Use Template —</option>
+                                            </select>
+                                        </span>
+                                    </label>
+                                    <textarea id="message" rows="5" placeholder="Type your message here..."
+                                        required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary" id="send-btn">
+                                    <ion-icon name="send"></ion-icon> Send Message
+                                </button>
+                            </form>
+                            <div id="send-alert" class="alert hidden"></div>
+                        </div>
+
+                        <!-- Tab: Media -->
+                        <div id="media-tab" class="tab-content">
+                            <form id="media-form">
+                                <div class="form-group">
+                                    <label for="media-phone">Phone Number</label>
+                                    <div class="input-icon">
+                                        <ion-icon name="call-outline"></ion-icon>
+                                        <input type="text" id="media-phone" placeholder="e.g. 6281234567890" required>
+                                    </div>
+                                    <small>Include country code without +</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="media-file">File (Image / Document)</label>
+                                    <div class="file-drop-area" id="file-drop-area">
+                                        <ion-icon name="cloud-upload-outline"></ion-icon>
+                                        <p>Drag & drop or <span class="file-browse">browse</span></p>
+                                        <small>Max 16MB — Image, PDF, Docx, dll</small>
+                                        <input type="file" id="media-file" class="file-input" required>
+                                    </div>
+                                    <div id="file-preview" class="file-preview hidden"></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="media-caption">Caption
+                                        <span style="opacity:.5">(opsional)</span>
+                                        <span class="template-select-wrap">
+                                            <select id="media-template-select" class="template-select">
+                                                <option value="">— Use Template —</option>
+                                            </select>
+                                        </span>
+                                    </label>
+                                    <textarea id="media-caption" rows="3" placeholder="Add a caption..."></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary" id="send-media-btn">
+                                    <ion-icon name="cloud-upload-outline"></ion-icon> Send Media
+                                </button>
+                            </form>
+                            <div id="media-alert" class="alert hidden"></div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- API Docs View -->
+                <section id="api" class="view">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>API Documentation</h3>
+                            <p>Integration instructions for developers.</p>
+                        </div>
+
+                        <div class="api-section">
+                            <h4>Authentication</h4>
+                            <p>Include your API key as a header or query parameter.</p>
+                            <div class="code-block">
+                                Header: <code>x-api-key: your-api-key</code><br>
+                                Query: <code>?apikey=your-api-key</code>
+                            </div>
+                        </div>
+
+                        <div class="api-endpoint">
+                            <div class="endpoint-header">
+                                <span class="badge post">POST</span>
+                                <code>/api/send</code>
+                            </div>
+                            <p>Send a text message to a WhatsApp number.</p>
+                            <h5>Request Body (JSON)</h5>
+                            <pre><code>{
+  "phone": "6281234567890",
+  "message": "Hello World!"
+}</code></pre>
+                            <h5>cURL Example</h5>
+                            <pre><code>curl -X POST http://localhost:3000/api/send \
+  -H 'x-api-key: swag-secret-key-change-me' \
+  -H 'Content-Type: application/json' \
+  -d '{"phone":"6281234567890", "message":"Test message"}'</code></pre>
+                        </div>
+
+                        <div class="api-endpoint">
+                            <div class="endpoint-header">
+                                <span class="badge get">GET</span>
+                                <code>/api/status</code>
+                            </div>
+                            <p>Check the connection status of the WhatsApp session.</p>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- Logs View -->
+                <section id="logs" class="view">
+                    <div class="card full-height">
+                        <div class="card-header">
+                            <h3>System Logs</h3>
+                            <button id="clear-logs" class="btn btn-sm btn-outline">Clear</button>
+                        </div>
+                        <div class="terminal" id="terminal">
+                            <!-- Logs will be appended here -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Templates View -->
+                <section id="templates" class="view">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Message Templates</h3>
+                                <p>Pesan-pesan yang sering digunakan.</p>
+                            </div>
+                            <button id="new-template-btn" class="btn btn-primary btn-sm">
+                                <ion-icon name="add-outline"></ion-icon> New Template
+                            </button>
+                        </div>
+                        <div id="templates-empty" class="templates-empty hidden">
+                            <ion-icon name="bookmark-outline"></ion-icon>
+                            <p>Belum ada template. Klik <strong>+ New Template</strong> untuk membuat.</p>
+                        </div>
+                        <div id="templates-grid" class="templates-grid"></div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Template Modal -->
+    <div id="template-modal" class="modal-overlay hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modal-title">New Template</h3>
+                <button id="modal-close" class="modal-close"><ion-icon name="close-outline"></ion-icon></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="modal-template-id">
+                <div class="form-group">
+                    <label for="modal-name">Template Name</label>
+                    <input type="text" id="modal-name" placeholder="e.g. Halo Customer" maxlength="60">
+                </div>
+                <div class="form-group">
+                    <label for="modal-message">Message</label>
+                    <textarea id="modal-message" rows="6" placeholder="Tulis pesan template di sini..."></textarea>
+                </div>
+                <div id="modal-error" class="alert error hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button id="modal-cancel" class="btn btn-outline">Cancel</button>
+                <button id="modal-save" class="btn btn-primary"><ion-icon name="save-outline"></ion-icon> Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+
+</html>
