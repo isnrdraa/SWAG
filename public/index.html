@@ -45,6 +45,10 @@
                     <ion-icon name="code-slash-outline"></ion-icon>
                     API Docs
                 </a>
+                <a href="#" class="menu-item" data-target="converter">
+                    <ion-icon name="image-outline"></ion-icon>
+                    Image Base64
+                </a>
                 <a href="#" class="menu-item" data-target="logs">
                     <ion-icon name="terminal-outline"></ion-icon>
                     Logs
@@ -233,12 +237,82 @@
 
                         <div class="api-endpoint">
                             <div class="endpoint-header">
+                                <span class="badge post">POST</span>
+                                <code>/api/send-media</code>
+                            </div>
+                            <p>Send media from multipart upload, image URL, or image Base64.</p>
+                            <h5>Request Body (JSON)</h5>
+                            <pre><code>{
+  "phone": "6281234567890",
+  "caption": "Halo dari API",
+  "imageBase64": "data:image/jpeg;base64,/9j/4AAQSk..."
+}</code></pre>
+                            <h5>Notes</h5>
+                            <pre><code>- Gunakan salah satu: file, imageUrl, atau imageBase64
+- Untuk generate imageBase64 dengan cepat, buka menu "Image Base64"</code></pre>
+                        </div>
+
+                        <div class="api-endpoint">
+                            <div class="endpoint-header">
                                 <span class="badge get">GET</span>
                                 <code>/api/status</code>
                             </div>
                             <p>Check the connection status of the WhatsApp session.</p>
                         </div>
 
+                    </div>
+                </section>
+
+                <!-- Image Base64 Converter View -->
+                <section id="converter" class="view">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Image to Base64</h3>
+                                <p>Upload gambar lalu copy hasil Base64 untuk dipakai ke endpoint <code>/api/send-media</code>.</p>
+                            </div>
+                        </div>
+
+                        <div class="converter-grid">
+                            <div>
+                                <div class="form-group">
+                                    <label for="converter-file">Pilih Gambar</label>
+                                    <div class="file-drop-area" id="converter-drop-area">
+                                        <ion-icon name="images-outline"></ion-icon>
+                                        <p>Drag & drop atau <span class="file-browse">browse</span></p>
+                                        <small>Format image saja. Hasil akan dibuat sebagai data URI Base64.</small>
+                                        <input type="file" id="converter-file" class="file-input" accept="image/*">
+                                    </div>
+                                </div>
+
+                                <div id="converter-preview" class="converter-preview hidden">
+                                    <img id="converter-preview-image" alt="Image preview">
+                                    <div class="converter-meta">
+                                        <strong id="converter-file-name">-</strong>
+                                        <span id="converter-file-info">-</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="form-group">
+                                    <label for="converter-output">Base64 Output</label>
+                                    <textarea id="converter-output" rows="14" placeholder="Hasil Base64 akan muncul di sini..." readonly></textarea>
+                                    <small id="converter-stats">Belum ada gambar dipilih.</small>
+                                </div>
+
+                                <div class="converter-actions">
+                                    <button type="button" id="copy-base64-btn" class="btn btn-primary">
+                                        <ion-icon name="copy-outline"></ion-icon> Copy Base64
+                                    </button>
+                                    <button type="button" id="clear-base64-btn" class="btn btn-outline">
+                                        <ion-icon name="trash-outline"></ion-icon> Clear
+                                    </button>
+                                </div>
+
+                                <div id="converter-alert" class="alert hidden"></div>
+                            </div>
+                        </div>
                     </div>
                 </section>
 

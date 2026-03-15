@@ -20,6 +20,17 @@ const mediaForm = document.getElementById('media-form');
 const mediaFileInput = document.getElementById('media-file');
 const fileDropArea = document.getElementById('file-drop-area');
 const filePreview = document.getElementById('file-preview');
+const converterFileInput = document.getElementById('converter-file');
+const converterDropArea = document.getElementById('converter-drop-area');
+const converterPreview = document.getElementById('converter-preview');
+const converterPreviewImage = document.getElementById('converter-preview-image');
+const converterFileName = document.getElementById('converter-file-name');
+const converterFileInfo = document.getElementById('converter-file-info');
+const converterOutput = document.getElementById('converter-output');
+const converterStats = document.getElementById('converter-stats');
+const converterAlert = document.getElementById('converter-alert');
+const copyBase64Btn = document.getElementById('copy-base64-btn');
+const clearBase64Btn = document.getElementById('clear-base64-btn');
 const terminal = document.getElementById('terminal');
 const clearLogsBtn = document.getElementById('clear-logs');
 
@@ -52,6 +63,26 @@ mediaFileInput.addEventListener('change', () => {
     if (mediaFileInput.files.length) handleFilePreview(mediaFileInput.files[0]);
 });
 
+if (converterDropArea && converterFileInput) {
+    converterDropArea.addEventListener('click', () => converterFileInput.click());
+    converterDropArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        converterDropArea.classList.add('dragover');
+    });
+    converterDropArea.addEventListener('dragleave', () => converterDropArea.classList.remove('dragover'));
+    converterDropArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        converterDropArea.classList.remove('dragover');
+        if (e.dataTransfer.files.length) {
+            converterFileInput.files = e.dataTransfer.files;
+            handleBase64Conversion(e.dataTransfer.files[0]);
+        }
+    });
+    converterFileInput.addEventListener('change', () => {
+        if (converterFileInput.files.length) handleBase64Conversion(converterFileInput.files[0]);
+    });
+}
+
 function handleFilePreview(file) {
     filePreview.classList.remove('hidden');
     filePreview.innerHTML = '';
@@ -65,6 +96,73 @@ function handleFilePreview(file) {
         const icon = file.type === 'application/pdf' ? 'document-text-outline' : 'document-outline';
         filePreview.innerHTML = `<div class="file-icon"><ion-icon name="${icon}"></ion-icon></div><p class="file-name">${escapeHTML(file.name)}<br><small>${(file.size / 1024).toFixed(1)} KB</small></p>`;
     }
+}
+
+function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let index = 0;
+    let size = bytes;
+    while (size >= 1024 && index < units.length - 1) {
+        size /= 1024;
+        index += 1;
+    }
+    return `${size.toFixed(index === 0 ? 0 : 2)} ${units[index]}`;
+}
+
+function setConverterAlert(message = '', type = '') {
+    if (!converterAlert) return;
+    if (!message) {
+        converterAlert.className = 'alert hidden';
+        converterAlert.textContent = '';
+        return;
+    }
+    converterAlert.className = `alert ${type}`;
+    converterAlert.textContent = message;
+}
+
+function resetBase64Converter() {
+    if (!converterFileInput) return;
+    converterFileInput.value = '';
+    converterOutput.value = '';
+    converterStats.textContent = 'Belum ada gambar dipilih.';
+    converterPreview.classList.add('hidden');
+    converterPreviewImage.removeAttribute('src');
+    converterFileName.textContent = '-';
+    converterFileInfo.textContent = '-';
+    setConverterAlert();
+}
+
+function handleBase64Conversion(file) {
+    setConverterAlert();
+
+    if (!file) {
+        resetBase64Converter();
+        return;
+    }
+
+    if (!file.type.startsWith('image/')) {
+        resetBase64Converter();
+        setConverterAlert('File harus berupa gambar.', 'error');
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const base64Value = e.target.result || '';
+        converterOutput.value = base64Value;
+        converterPreviewImage.src = base64Value;
+        converterFileName.textContent = file.name;
+        converterFileInfo.textContent = `${file.type || 'image'} • ${formatBytes(file.size)}`;
+        converterPreview.classList.remove('hidden');
+        converterStats.textContent = `Panjang output: ${base64Value.length.toLocaleString()} karakter`;
+        setConverterAlert('Gambar berhasil dikonversi ke Base64.', 'success');
+    };
+    reader.onerror = () => {
+        resetBase64Converter();
+        setConverterAlert('Gagal membaca file gambar.', 'error');
+    };
+    reader.readAsDataURL(file);
 }
 
 // Navigation
@@ -249,6 +347,28 @@ mediaForm.addEventListener('submit', async (e) => {
 clearLogsBtn.addEventListener('click', () => {
     terminal.innerHTML = '';
 });
+
+if (copyBase64Btn) {
+    copyBase64Btn.addEventListener('click', async () => {
+        if (!converterOutput.value) {
+            setConverterAlert('Belum ada hasil Base64 untuk dicopy.', 'error');
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(converterOutput.value);
+            setConverterAlert('Base64 berhasil dicopy ke clipboard.', 'success');
+        } catch {
+            converterOutput.select();
+            document.execCommand('copy');
+            setConverterAlert('Base64 berhasil dicopy ke clipboard.', 'success');
+        }
+    });
+}
+
+if (clearBase64Btn) {
+    clearBase64Btn.addEventListener('click', () => resetBase64Converter());
+}
 
 // Helper functions
 function appendLog(message, type = 'info', time = null) {

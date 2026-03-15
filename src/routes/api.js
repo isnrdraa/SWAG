@@ -6,6 +6,7 @@ const auth = require("../middleware/auth");
 const fs = require("fs");
 const path = require("path");
 const { randomUUID } = require("crypto");
+const { URL } = require("url");
 
 // Path file JSON untuk templates
 const TEMPLATES_FILE = path.join(__dirname, "../../data/templates.json");
@@ -28,6 +29,105 @@ const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 16 * 1024 * 1024 } // max 16MB
 });
+
+const MAX_MEDIA_SIZE = 16 * 1024 * 1024;
+
+function isValidHttpUrl(value) {
+    try {
+        const parsed = new URL(value);
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+        return false;
+    }
+}
+
+function extractBase64Payload(input) {
+    if (!input || typeof input !== "string") return null;
+
+    const trimmed = input.trim();
+    const dataUriMatch = trimmed.match(/^data:(.+?);base64,(.+)$/);
+
+    if (dataUriMatch) {
+        return {
+            mimetype: dataUriMatch[1],
+            base64: dataUriMatch[2]
+        };
+    }
+
+    return {
+        mimetype: null,
+        base64: trimmed
+    };
+}
+
+async function resolveMediaPayload(req) {
+    if (req.file) {
+        return {
+            buffer: req.file.buffer,
+            mimetype: req.file.mimetype,
+            filename: req.file.originalname || "upload"
+        };
+    }
+
+    const { imageUrl, imageBase64, filename, mimetype } = req.body;
+
+    if (imageUrl) {
+        if (!isValidHttpUrl(imageUrl)) {
+            throw new Error("imageUrl must be a valid http/https URL");
+        }
+
+        const response = await fetch(imageUrl);
+        if (!response.ok) {
+            throw new Error(`Failed to download imageUrl: ${response.status} ${response.statusText}`);
+        }
+
+        const contentType = response.headers.get("content-type") || mimetype || "application/octet-stream";
+        if (!contentType.startsWith("image/")) {
+            throw new Error("imageUrl must point to an image");
+        }
+
+        const arrayBuffer = await response.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+        if (buffer.length > MAX_MEDIA_SIZE) {
+            throw new Error("Image exceeds 16MB limit");
+        }
+
+        const safeFilename = filename || path.basename(new URL(imageUrl).pathname) || "image";
+        return {
+            buffer,
+            mimetype: contentType,
+            filename: safeFilename
+        };
+    }
+
+    if (imageBase64) {
+        const payload = extractBase64Payload(imageBase64);
+        if (!payload) {
+            throw new Error("imageBase64 is invalid");
+        }
+
+        const resolvedMimetype = mimetype || payload.mimetype || "image/jpeg";
+        if (!resolvedMimetype.startsWith("image/")) {
+            throw new Error("imageBase64 mimetype must be an image type");
+        }
+
+        const buffer = Buffer.from(payload.base64, "base64");
+        if (!buffer.length) {
+            throw new Error("imageBase64 is empty or invalid");
+        }
+        if (buffer.length > MAX_MEDIA_SIZE) {
+            throw new Error("Image exceeds 16MB limit");
+        }
+
+        return {
+            buffer,
+            mimetype: resolvedMimetype,
+            filename: filename || "image"
+        };
+    }
+
+    return null;
+}
 
 
 router.post("/send", auth, async (req, res) => {
@@ -62,17 +162,27 @@ router.post("/send-media", auth, upload.single("file"), async (req, res) => {
         if (!phone) {
             return res.status(400).json({ status: false, message: "Phone is required" });
         }
-        if (!req.file) {
-            return res.status(400).json({ status: false, message: "File is required" });
-        }
 
         const status = whatsapp.getStatus();
         if (status !== "connected") {
             return res.status(503).json({ status: false, message: "WhatsApp is not connected" });
         }
 
-        const { buffer, mimetype, originalname } = req.file;
-        const result = await whatsapp.sendMedia(phone, buffer, mimetype, originalname, caption);
+        const media = await resolveMediaPayload(req);
+        if (!media) {
+            return res.status(400).json({
+                status: false,
+                message: "File, imageUrl, or imageBase64 is required"
+            });
+        }
+
+        const result = await whatsapp.sendMedia(
+            phone,
+            media.buffer,
+            media.mimetype,
+            media.filename,
+            caption
+        );
         res.json({ status: true, message: "Media sent", data: result });
     } catch (error) {
         res.status(500).json({ status: false, message: "Failed to send media", error: error.message });
